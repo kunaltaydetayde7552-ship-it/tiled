@@ -239,6 +239,7 @@ ProjectView::ProjectView(QWidget *parent)
 {
     setHeaderHidden(true);
     setUniformRowHeights(true);
+    setSelectionMode(QAbstractItemView::ExtendedSelection);
     setDragEnabled(true);
     setDefaultDropAction(Qt::MoveAction);
     setDragDropMode(QAbstractItemView::DragOnly);
@@ -298,7 +299,9 @@ void ProjectView::selectPath(const QString &path)
     const auto sourceIndex = mProjectModel->index(path);
     const auto proxyIndex = mProxyModel->mapFromSource(sourceIndex);
     if (proxyIndex.isValid())
-        setCurrentIndex(proxyIndex);
+        selectionModel()->setCurrentIndex(proxyIndex,
+                                          QItemSelectionModel::ClearAndSelect |
+                                          QItemSelectionModel::Rows);
 }
 
 void ProjectView::expandToPath(const QString &filePath)
@@ -405,8 +408,22 @@ void ProjectView::contextMenuEvent(QContextMenuEvent *event)
 
 void ProjectView::onActivated(const QModelIndex &index)
 {
-    const QString path = filePath(index);
-    if (QFileInfo(path).isFile())
+    const auto selectedRows = selectionModel()->selectedRows();
+    if (selectedRows.isEmpty()) {
+        const QString path = filePath(index);
+        if (QFileInfo(path).isFile())
+            DocumentManager::instance()->openFile(path);
+        return;
+    }
+
+    QSet<QString> paths;
+    for (const auto &selected : selectedRows) {
+        const QString path = filePath(selected);
+        if (QFileInfo(path).isFile())
+            paths.insert(path);
+    }
+
+    for (const auto &path : paths)
         DocumentManager::instance()->openFile(path);
 }
 
